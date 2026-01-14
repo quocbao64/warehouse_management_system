@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS products (
     product_name VARCHAR(200) NOT NULL,
     category_id INTEGER REFERENCES categories(category_id) ON DELETE SET NULL,
     unit VARCHAR(20) NOT NULL,
-    current_stock DECIMAL(10, 2) NOT NULL DEFAULT 0 CHECK (current_stock >= 0),
+    current_stock DECIMAL(10, 2) NULL DEFAULT 0 CHECK (current_stock >= 0),
     min_stock_level DECIMAL(10, 2) CHECK (min_stock_level >= 0),
     description TEXT,
     image_url VARCHAR(500),

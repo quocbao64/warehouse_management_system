@@ -37,6 +37,7 @@ type ProductRepository interface {
 	List(ctx context.Context, filter ProductFilter, pagination Pagination) ([]Product, int64, error)
 	// Check if SKU exists
 	ExistsBySKU(ctx context.Context, sku string) (bool, error)
+	SetStock(ctx context.Context, id int64, quantity float64) error
 }
 
 // ProductService defines the interface for product business logic
@@ -50,6 +51,11 @@ type ProductService interface {
 	// Stock management
 	AdjustStock(ctx context.Context, id int64, delta float64) error
 	SetStock(ctx context.Context, id int64, quantity float64) error
+	GetStock(ctx context.Context, id int64) (float64, error)
+	GetStockBySKU(ctx context.Context, sku string) (float64, error)
+	GetStockByCategory(ctx context.Context, categoryID int64) (float64, error)
+	GetStockByCategoryAndSKU(ctx context.Context, categoryID int64, sku string) (float64, error)
+	GetStockByCategoryAndProductName(ctx context.Context, categoryID int64, productName string) (float64, error)
 }
 
 // CategoryRepository defines the interface for category data access

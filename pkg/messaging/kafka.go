@@ -104,7 +104,7 @@ func (k *KafkaClient) PublishProductEvent(ctx context.Context, eventType string,
 		Data:      data,
 	}
 
-	return k.Publish(ctx, k.config.TopicProduct, msg)
+	return k.Publish(ctx, "product", msg)
 }
 
 func (k *KafkaClient) CreateReader(topic string) *kafka.Reader {

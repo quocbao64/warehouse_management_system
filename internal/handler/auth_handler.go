@@ -49,7 +49,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	result, err := h.authService.Login(c.Request.Context(), req)
 	if err != nil {
-		h.handleError(c, err)
+		HandleError(c, err, h.logger)
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	}
 
 	if err := h.authService.Logout(c.Request.Context(), token); err != nil {
-		h.handleError(c, err)
+		HandleError(c, err, h.logger)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 
 	user, err := h.authService.GetProfile(c.Request.Context(), userID)
 	if err != nil {
-		h.handleError(c, err)
+		HandleError(c, err, h.logger)
 		return
 	}
 
@@ -142,29 +142,6 @@ func (h *AuthHandler) Me(c *gin.Context) {
 		Success: true,
 		Data:    user,
 	})
-}
-
-func (h *AuthHandler) handleError(c *gin.Context, err error) {
-	switch e := err.(type) {
-	case *domain.AppError:
-		c.JSON(e.StatusCode, ErrorResponse{
-			Success: false,
-			Error: &ErrorInfo{
-				Code:    string(e.Code),
-				Message: e.Message,
-				Details: "",
-			},
-		})
-	default:
-		h.logger.Error("internal error", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{
-			Success: false,
-			Error: &ErrorInfo{
-				Code:    "INTERNAL_ERROR",
-				Message: "internal server error",
-			},
-		})
-	}
 }
 
 // Response types for Swagger documentation

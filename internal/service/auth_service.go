@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/wms/internal/domain"
@@ -20,16 +19,14 @@ type authService struct {
 	repo       domain.UserRepository
 	cache      *cache.RedisCache
 	jwtManager *auth.JWTManager
-	tokenTTL   time.Duration
 	logger     *zap.Logger
 }
 
-func NewAuthService(repo domain.UserRepository, cache *cache.RedisCache, jwtManager *auth.JWTManager, tokenTTL time.Duration, logger *zap.Logger) domain.AuthService {
+func NewAuthService(repo domain.UserRepository, cache *cache.RedisCache, jwtManager *auth.JWTManager, logger *zap.Logger) domain.AuthService {
 	return &authService{
 		repo:       repo,
 		cache:      cache,
 		jwtManager: jwtManager,
-		tokenTTL:   tokenTTL,
 		logger:     logger,
 	}
 }
@@ -63,7 +60,7 @@ func (s *authService) Login(ctx context.Context, req domain.LoginRequest) (*doma
 		"username": user.Username,
 		"role":     user.Role,
 	}
-	if err := s.cache.Set(ctx, sessionKey, sessionData, s.tokenTTL); err != nil {
+	if err := s.cache.Set(ctx, sessionKey, sessionData); err != nil {
 		s.logger.Warn("failed to store session", zap.Error(err))
 	}
 

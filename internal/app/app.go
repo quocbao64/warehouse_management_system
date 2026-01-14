@@ -7,20 +7,18 @@ import (
 	"time"
 
 	"github.com/wms/internal/config"
-	"github.com/wms/internal/handler"
-	"github.com/wms/internal/repository"
 	"github.com/wms/internal/router"
-	"github.com/wms/internal/service"
 	"github.com/wms/pkg/cache"
 	"github.com/wms/pkg/database"
 	"github.com/wms/pkg/logger"
 	"github.com/wms/pkg/messaging"
+	"go.uber.org/zap"
 )
 
 // App holds all application dependencies
 type App struct {
 	Config *config.Config
-	Logger logger.Logger
+	Logger *zap.Logger
 
 	// Infrastructure
 	DB    *database.PostgresDB
@@ -44,15 +42,15 @@ func New(ctx context.Context) (*App, error) {
 	app.Config = cfg
 
 	// Initialize logger
-	log := logger.NewFromEnv()
-	app.Logger = log
+	logger, err := zap.NewProduction()
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize logger: %w", err)
+	}
+	app.Logger = logger
 
-	log.Info("Initializing application...")
+	app.Logger.Info("Initializing application...")
 
 	// Initialize PostgreSQL
-	zapLogger, _ := log.(*logger.Logger)
-	_ = zapLogger // For libraries that need zap.Logger directly
-
 	db, err := database.NewPostgresDB(cfg.Database, nil) // Pass nil, will update
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to PostgreSQL: %w", err)
@@ -76,39 +74,24 @@ func New(ctx context.Context) (*App, error) {
 	// Ensure Kafka topics exist
 	topicCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := kafkaClient.EnsureTopicExists(topicCtx, cfg.Kafka.TopicProduct, 3, 1); err != nil {
-		log.Warn("Failed to ensure Kafka topic exists", logger.Error(err))
+	if err := kafkaClient.EnsureTopicExists(topicCtx, "product", 3, 1); err != nil {
+		app.Logger.Warn("Failed to ensure Kafka topic exists", zap.Error(err))
 	}
 
 	// Build dependency graph
 	app.buildDependencies()
 
-	log.Info("Application initialized successfully")
+	app.Logger.Info("Application initialized successfully")
 	return app, nil
 }
 
 func (a *App) buildDependencies() {
 	// Repositories
-	productRepo := repository.NewProductRepository(a.DB, nil)
 
 	// Services
-	productService := service.NewProductService(productRepo, a.Cache, a.Kafka, nil)
 
-	// Handlers
-	productHandler := handler.NewProductHandler(productService, nil)
-	healthHandler := handler.NewHealthHandler(a.DB, a.Cache)
-
-	// Router
-	a.Router = router.NewRouter(productHandler, healthHandler, nil, a.Config.Server.Mode)
-
-	// HTTP Server
-	a.Server = &http.Server{
-		Addr:         fmt.Sprintf(":%s", a.Config.Server.Port),
-		Handler:      a.Router.Setup(),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
-	}
+	// Router (hiện chưa dùng App làm entrypoint chính, nên chỉ khởi tạo cơ bản)
+	a.Router = router.NewRouter(a.Logger, a.Config.Server.Mode)
 }
 
 // Start starts the HTTP server

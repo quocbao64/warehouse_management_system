@@ -49,17 +49,17 @@ import (
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	// Initialize logger
-	logger := initLogger()
-	defer logger.Sync()
-
-	logger.Info("Starting WMS API Server...")
-
 	// Load configuration
 	cfg, err := config.Load()
 	if err != nil {
-		logger.Fatal("Failed to load configuration", zap.Error(err))
+		panic(fmt.Sprintf("Failed to load configuration: %v", err))
 	}
+
+	// Initialize logger with configured level
+	logger := initLogger(cfg.Server.LogLevel)
+	defer logger.Sync()
+
+	logger.Info("Starting WMS API Server...")
 
 	// Redis required for auth sessions
 	if !cfg.Redis.Enabled {
@@ -86,16 +86,27 @@ func main() {
 
 	// Initialize layers
 	userRepo := repository.NewUserRepository(db, logger)
-	authService := service.NewAuthService(userRepo, redisCache, jwtManager, tokenTTL, logger)
+	authService := service.NewAuthService(userRepo, redisCache, jwtManager, logger)
 	authHandler := handler.NewAuthHandler(authService, logger)
 	healthHandler := handler.NewHealthHandler(db, redisCache)
+
+	// Product stack
+	productRepo := repository.NewProductRepository(db, logger)
+	productService := service.NewProductService(productRepo, redisCache)
+	productHandler := handler.NewProductHandler(productService, logger)
 
 	// Auth middleware
 	authMW := middleware.AuthMiddleware(jwtManager, redisCache, logger)
 
 	// Setup router
-	r := router.NewRouter(authHandler, healthHandler, authMW, logger, cfg.Server.Mode)
-	engine := r.Setup()
+	r := router.NewRouter(logger, cfg.Server.Mode)
+	engine := r.Setup(router.Handlers{
+		Auth:    authHandler,
+		Health:  healthHandler,
+		Product: productHandler,
+	}, router.Middleware{
+		Auth: authMW,
+	})
 
 	// Create HTTP server
 	server := &http.Server{
@@ -136,9 +147,14 @@ func main() {
 	logger.Info("Server exited gracefully")
 }
 
-func initLogger() *zap.Logger {
+func initLogger(level string) *zap.Logger {
+	zapLevel := zap.InfoLevel
+	if parsed, err := zapcore.ParseLevel(level); err == nil {
+		zapLevel = parsed
+	}
+
 	config := zap.Config{
-		Level:       zap.NewAtomicLevelAt(zap.InfoLevel),
+		Level:       zap.NewAtomicLevelAt(zapLevel),
 		Development: true,
 		Encoding:    "console",
 		EncoderConfig: zapcore.EncoderConfig{

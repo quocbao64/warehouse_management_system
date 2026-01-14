@@ -17,8 +17,9 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Port string
-	Mode string
+	Port     string
+	Mode     string
+	LogLevel string
 }
 
 type DatabaseConfig struct {
@@ -28,14 +29,16 @@ type DatabaseConfig struct {
 	Password string
 	DBName   string
 	SSLMode  string
+	LogSQL   bool // Enable SQL query logging
 }
 
 type RedisConfig struct {
-	Enabled  bool
-	Host     string
-	Port     string
-	Password string
-	DB       int
+	Enabled   bool
+	Host      string
+	Port      string
+	Password  string
+	DB        int
+	CacheTime int
 }
 
 type KafkaConfig struct {
@@ -55,8 +58,9 @@ func Load() (*Config, error) {
 
 	return &Config{
 		Server: ServerConfig{
-			Port: getEnv("SERVER_PORT", "8080"),
-			Mode: getEnv("SERVER_MODE", "development"),
+			Port:     getEnv("SERVER_PORT", "8080"),
+			Mode:     getEnv("SERVER_MODE", "development"),
+			LogLevel: getEnv("SERVER_LOG_LEVEL", "info"),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),
@@ -65,13 +69,15 @@ func Load() (*Config, error) {
 			Password: getEnv("DB_PASSWORD", "postgres"),
 			DBName:   getEnv("DB_NAME", "wms_db"),
 			SSLMode:  getEnv("DB_SSL_MODE", "disable"),
+			LogSQL:   getEnvAsBool("DB_LOG_SQL", false),
 		},
 		Redis: RedisConfig{
-			Enabled:  getEnvAsBool("REDIS_ENABLED", true),
-			Host:     getEnv("REDIS_HOST", "localhost"),
-			Port:     getEnv("REDIS_PORT", "6379"),
-			Password: getEnv("REDIS_PASSWORD", ""),
-			DB:       getEnvAsInt("REDIS_DB", 0),
+			Enabled:   getEnvAsBool("REDIS_ENABLED", true),
+			Host:      getEnv("REDIS_HOST", "localhost"),
+			Port:      getEnv("REDIS_PORT", "6379"),
+			Password:  getEnv("REDIS_PASSWORD", ""),
+			DB:        getEnvAsInt("REDIS_DB", 0),
+			CacheTime: getEnvAsInt("REDIS_CACHE_TIME", 60), // 60 seconds
 		},
 		Kafka: KafkaConfig{
 			Enabled: getEnvAsBool("KAFKA_ENABLED", false),

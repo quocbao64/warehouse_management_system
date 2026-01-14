@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/go-redis/redis/v8"
@@ -12,11 +13,13 @@ import (
 )
 
 type RedisCache struct {
-	client *redis.Client
-	logger *zap.Logger
+	client    *redis.Client
+	logger    *zap.Logger
+	cacheTime time.Duration
 }
 
 func NewRedisCache(cfg config.RedisConfig, logger *zap.Logger) (*RedisCache, error) {
+	cacheTime, _ := time.ParseDuration(strconv.Itoa(cfg.CacheTime) + "s")
 	client := redis.NewClient(&redis.Options{
 		Addr:         fmt.Sprintf("%s:%s", cfg.Host, cfg.Port),
 		Password:     cfg.Password,
@@ -26,6 +29,7 @@ func NewRedisCache(cfg config.RedisConfig, logger *zap.Logger) (*RedisCache, err
 		DialTimeout:  5 * time.Second,
 		ReadTimeout:  3 * time.Second,
 		WriteTimeout: 3 * time.Second,
+		IdleTimeout:  cacheTime,
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -41,8 +45,9 @@ func NewRedisCache(cfg config.RedisConfig, logger *zap.Logger) (*RedisCache, err
 	)
 
 	return &RedisCache{
-		client: client,
-		logger: logger,
+		client:    client,
+		logger:    logger,
+		cacheTime: cacheTime,
 	}, nil
 }
 
@@ -51,13 +56,13 @@ func (r *RedisCache) Close() error {
 	return r.client.Close()
 }
 
-func (r *RedisCache) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
+func (r *RedisCache) Set(ctx context.Context, key string, value interface{}) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return fmt.Errorf("failed to marshal value: %w", err)
 	}
 
-	if err := r.client.Set(ctx, key, data, expiration).Err(); err != nil {
+	if err := r.client.Set(ctx, key, data, r.cacheTime).Err(); err != nil {
 		return fmt.Errorf("failed to set cache: %w", err)
 	}
 
@@ -95,8 +100,8 @@ func (r *RedisCache) Exists(ctx context.Context, key string) (bool, error) {
 	return result > 0, nil
 }
 
-func (r *RedisCache) SetWithTags(ctx context.Context, key string, value interface{}, expiration time.Duration, tags ...string) error {
-	if err := r.Set(ctx, key, value, expiration); err != nil {
+func (r *RedisCache) SetWithTags(ctx context.Context, key string, value interface{}, tags ...string) error {
+	if err := r.Set(ctx, key, value); err != nil {
 		return err
 	}
 

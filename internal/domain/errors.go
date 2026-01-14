@@ -17,14 +17,24 @@ var (
 	ErrDatabaseFailure  = errors.New("database operation failed")
 	ErrCacheFailure     = errors.New("cache operation failed")
 	ErrMessagingFailure = errors.New("messaging operation failed")
+	ErrDupKey           = errors.New("duplicate key")
+	ErrBadRequest       = errors.New("bad request")
+	ErrNoRows           = errors.New("no rows in result set")
 )
 
 // Domain-specific errors
 var (
-	ErrUserNotFound      = fmt.Errorf("user: %w", ErrNotFound)
-	ErrUsernameExists    = fmt.Errorf("username: %w", ErrAlreadyExists)
-	ErrEmailExists       = fmt.Errorf("email: %w", ErrAlreadyExists)
+	ErrUserNotFound      = errors.New("user not found")
+	ErrUsernameExists    = errors.New("username already exists")
+	ErrEmailExists       = errors.New("email already exists")
 	ErrInvalidCredential = errors.New("invalid credentials")
+
+	ErrProductNotFound             = errors.New("product not found")
+	ErrProductSKUExists            = errors.New("product SKU already exists")
+	ErrProductCategoryNotFound     = errors.New("product category not found")
+	ErrProductCategoryExists       = errors.New("product category already exists")
+	ErrProductCategoryNameExists   = errors.New("product category name already exists")
+	ErrProductCategoryNameNotFound = errors.New("product category name not found")
 )
 
 // AppError represents an application error with context
@@ -46,7 +56,10 @@ const (
 	ErrCodeForbidden        ErrorCode = "FORBIDDEN"
 	ErrCodeInternal         ErrorCode = "INTERNAL_ERROR"
 	ErrCodeDatabaseFailure  ErrorCode = "DATABASE_ERROR"
+	ErrCodeCacheFailure     ErrorCode = "CACHE_ERROR"
+	ErrCodeDupKey           ErrorCode = "DUP_KEY"
 	ErrCodeValidationFailed ErrorCode = "VALIDATION_FAILED"
+	ErrCodeBadRequest       ErrorCode = "BAD_REQUEST"
 )
 
 func (e *AppError) Error() string {
@@ -91,6 +104,18 @@ func NewDatabaseError(err error) *AppError {
 	return NewAppError(ErrCodeDatabaseFailure, "database operation failed", err)
 }
 
+func NewCacheError(message string, err error) *AppError {
+	return NewAppError(ErrCodeCacheFailure, message, err)
+}
+
+func NewDupKeyError(message string, err error) *AppError {
+	return NewAppError(ErrCodeDupKey, message, err)
+}
+
+func NewBadRequestError(message string, err error) *AppError {
+	return NewAppError(ErrCodeBadRequest, message, err)
+}
+
 func codeToStatusCode(code ErrorCode) int {
 	switch code {
 	case ErrCodeNotFound:
@@ -103,6 +128,12 @@ func codeToStatusCode(code ErrorCode) int {
 		return http.StatusUnauthorized
 	case ErrCodeForbidden:
 		return http.StatusForbidden
+	case ErrCodeCacheFailure:
+		return http.StatusInternalServerError
+	case ErrCodeDupKey:
+		return http.StatusConflict
+	case ErrCodeBadRequest:
+		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
 	}
